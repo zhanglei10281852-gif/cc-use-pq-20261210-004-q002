@@ -229,10 +229,12 @@ export function parseElf(bytes) {
   const file = new ElfBytes(bytes);
   const header = elfHeader(file);
   const { segments, buildId } = programHeaders(file, header);
-  const symbols = new SymbolIndex(functionSymbols(file, sectionHeaders(file, header), segments));
+  const symbols = functionSymbols(file, sectionHeaders(file, header), segments);
+  const index = new SymbolIndex(symbols);
   return {
     buildId,
     type: header.type === 3 ? 'ET_DYN' : 'ET_EXEC',
+    functionCount: symbols.length,
     lookup(fileOffset) {
       const matching = segments.filter((segment) =>
         fileOffset >= segment.offset && fileOffset < segment.endOffset);
@@ -241,7 +243,21 @@ export function parseElf(bytes) {
       }
       const segment = matching[0];
       const address = segment.address + fileOffset - segment.offset;
-      const symbol = symbols.lookup(address);
+      const symbol = index.lookup(address);
+      if (!symbol) {
+        return { status: 'symbol-missing', address };
+      }
+      return {
+        status: 'resolved',
+        address,
+        symbol: symbol.name,
+        displacement: address - symbol.address,
+      };
+    },
+    // Resolve a link-time virtual address directly, used by factory symbol
+    // supplements whose addresses are already in the image's address space.
+    lookupAddress(address) {
+      const symbol = index.lookup(address);
       if (!symbol) {
         return { status: 'symbol-missing', address };
       }

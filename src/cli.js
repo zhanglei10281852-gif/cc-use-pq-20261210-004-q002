@@ -2,6 +2,11 @@ import { pathToFileURL } from 'node:url';
 import { analyzeBundle } from './case/analysis.js';
 import { auditHandover } from './case/audit.js';
 import { CaseStore, verifyPacketFile } from './case/store.js';
+import {
+  admitSupplement,
+  auditSupplementHandover,
+  checkSupplement,
+} from './case/supplement-audit.js';
 
 const USAGE = [
   '用法',
@@ -11,6 +16,10 @@ const USAGE = [
   '  charge-trace export <案件库> <案件标识> <移交包路径>',
   '  charge-trace verify <移交包路径> [预期摘要]',
   '  charge-trace audit <移交包路径> <采集包目录> [预期摘要]',
+  '  charge-trace supplement-check <补件目录> <采集包目录> [移交包路径] [预期摘要]',
+  '  charge-trace supplement-admit <案件库> <案件标识> <补件目录> <采集包目录>',
+  '  charge-trace supplement-audit <移交包路径> <采集包目录> <补件目录> [预期摘要]',
+  '  charge-trace supplement [check|admit|audit|list] ...（与上述扁平命令等价的分组形式）',
 ].join('\n');
 
 function ordinal(text, minimum, name) {
@@ -58,6 +67,45 @@ const operations = {
   verify: {
     parameters: [1, 2],
     run: ([packet, expected]) => verifyPacketFile(packet, expected),
+  },
+  'supplement-check': {
+    parameters: [2, 3, 4],
+    run: ([supplement, bundle, packet, expected]) =>
+      checkSupplement(supplement, bundle, packet, expected),
+  },
+  'supplement-admit': {
+    parameters: [4],
+    run: ([root, caseId, supplement, bundle]) =>
+      admitSupplement(root, caseId, supplement, bundle),
+  },
+  'supplement-audit': {
+    parameters: [3, 4],
+    run: ([packet, bundle, supplement, expected]) =>
+      auditSupplementHandover(packet, bundle, supplement, expected),
+  },
+  // Grouped form of the same debug-evidence supplement operations.
+  supplement: {
+    parameters: [3, 4, 5],
+    async run(arguments_) {
+      const [action, ...rest] = arguments_;
+      if (action === 'check') {
+        const [supplement, bundle, packet, expected] = rest;
+        return checkSupplement(supplement, bundle, packet, expected);
+      }
+      if (action === 'admit') {
+        const [root, caseId, supplement, bundle] = rest;
+        return admitSupplement(root, caseId, supplement, bundle);
+      }
+      if (action === 'audit') {
+        const [packet, bundle, supplement, expected] = rest;
+        return auditSupplementHandover(packet, bundle, supplement, expected);
+      }
+      if (action === 'list') {
+        const [root, caseId] = rest;
+        return new CaseStore(root).inspect(caseId);
+      }
+      throw new Error(`未知补领子命令：${action}（支持 check、admit、audit、list）`);
+    },
   },
 };
 

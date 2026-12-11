@@ -29,7 +29,7 @@ export function identifier(value, context) {
   return value;
 }
 
-function filename(value, context) {
+export function filename(value, context) {
   if (typeof value !== 'string' || !SAFE_FILE.test(value) || value.endsWith('.')
       || /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)/i.test(value)) {
     throw new Error(`${context} 必须为包内普通文件名`);
